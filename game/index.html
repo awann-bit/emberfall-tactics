@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Tactics</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--ink:#f3e9d2;--dim:#b8a888;--panel:#1d1a24;--panel2:#282233;--gold:#e8b64c;--red:#e05252;--blue:#5aa7e8;--green:#7ec850}
+  body{background:radial-gradient(1200px 700px at 50% -10%,#3a2c4a,#14111c 60%);color:var(--ink);
+       font-family:Georgia,'Times New Roman',serif;min-height:100vh;padding:18px}
+  header{display:flex;align-items:baseline;gap:16px;max-width:1180px;margin:0 auto 12px}
+  h1{font-size:34px;letter-spacing:2px;color:var(--gold);text-shadow:0 2px 12px #000}
+  h1 span{color:var(--ink)}
+  .sub{color:var(--dim);font-style:italic;font-size:15px}
+  #phase{margin-left:auto;background:var(--panel2);border:1px solid #4a3f5e;border-radius:8px;
+         padding:8px 16px;font-size:17px}
+  #phase b{color:var(--gold)}
+  main{display:flex;gap:16px;max-width:1180px;margin:0 auto;align-items:flex-start}
+  #boardWrap{position:relative;background:#0e0c14;padding:10px;border:2px solid #4a3f5e;border-radius:12px;
+             box-shadow:0 18px 50px #000a}
+  #board{display:grid;grid-template-columns:repeat(10,64px);grid-template-rows:repeat(8,64px);gap:3px}
+  .tile{position:relative;border-radius:6px;cursor:pointer;overflow:hidden}
+  .tile.plain{background:linear-gradient(145deg,#5d7a44,#4a6536)}
+  .tile.forest{background:linear-gradient(145deg,#33512e,#27401f)}
+  .tile.hill{background:linear-gradient(145deg,#8a7a52,#6f6040)}
+  .tile.water{background:linear-gradient(145deg,#2e5f7a,#224a61);cursor:not-allowed}
+  .tile .deco{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+              font-size:30px;opacity:.55;pointer-events:none}
+  .tile.move::after{content:'';position:absolute;inset:4px;border:3px solid #ffe27a;border-radius:6px;
+                    background:#ffe27a33;pointer-events:none}
+  .tile.range::after{content:'';position:absolute;inset:4px;border:3px solid #ff6b6b;border-radius:6px;
+                     background:#ff6b6b2e;pointer-events:none}
+  .tile.cursor{outline:3px solid #fff;outline-offset:-3px}
+  .unit{position:absolute;inset:6px;border-radius:50%;display:flex;flex-direction:column;align-items:center;
+        justify-content:center;font-size:26px;line-height:1;z-index:2;pointer-events:none;
+        border:3px solid #0008;box-shadow:0 4px 10px #0009;transition:transform .15s}
+  .unit.player{background:radial-gradient(circle at 35% 30%,#9fd0ff,#2f6fb4)}
+  .unit.enemy{background:radial-gradient(circle at 35% 30%,#ffb0a0,#b43a2f)}
+  .unit.done{filter:grayscale(.85) brightness(.65)}
+  .unit.sel{transform:scale(1.14);border-color:var(--gold);box-shadow:0 0 0 3px #e8b64c88,0 6px 14px #000}
+  .hpbar{width:40px;height:6px;background:#000a;border-radius:3px;margin-top:3px;overflow:hidden}
+  .hpbar i{display:block;height:100%;background:var(--green)}
+  .hpbar i.low{background:var(--red)}
+  aside{width:300px;display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--panel);border:1px solid #4a3f5e;border-radius:12px;padding:14px}
+  .card h2{font-size:15px;letter-spacing:2px;color:var(--gold);margin-bottom:10px;text-transform:uppercase}
+  #selName{font-size:22px}
+  #selInfo{color:var(--dim);font-size:15px;line-height:1.55;margin-top:4px}
+  #selInfo b{color:var(--ink)}
+  #order{display:flex;flex-direction:column;gap:5px}
+  .ord{display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:7px;background:var(--panel2);font-size:15px}
+  .ord .dot{width:12px;height:12px;border-radius:50%;flex:none}
+  .ord.dead{opacity:.38;text-decoration:line-through}
+  .ord.done{opacity:.55}
+  .ord .hp{margin-left:auto;color:var(--dim)}
+  #log{height:150px;overflow-y:auto;font-size:14px;line-height:1.5;color:var(--dim)}
+  #log div b{color:var(--ink)}
+  button{font-family:inherit;font-size:17px;padding:12px;border-radius:10px;border:1px solid #6b5836;
+         background:linear-gradient(#e8b64c,#c08f2e);color:#241a05;font-weight:bold;cursor:pointer;width:100%}
+  button:hover{filter:brightness(1.1)}
+  button.ghost{background:var(--panel2);color:var(--ink);border-color:#4a3f5e;font-weight:normal}
+  .row{display:flex;gap:10px}
+  .hint{color:var(--dim);font-size:13.5px;line-height:1.6}
+  #overlay{position:absolute;inset:0;background:#0e0c14cc;display:none;align-items:center;justify-content:center;
+           flex-direction:column;gap:14px;border-radius:12px;z-index:5;text-align:center;padding:20px}
+  #overlay h2{font-size:44px;color:var(--gold);letter-spacing:3px}
+  #overlay p{color:var(--dim);font-size:17px;max-width:420px;line-height:1.5}
+  #overlay button{width:220px}
+  .float{position:absolute;z-index:4;font-weight:bold;font-size:22px;color:#ffd75e;text-shadow:0 2px 4px #000;
+         pointer-events:none;animation:rise 1s ease-out forwards}
+  @keyframes rise{to{transform:translateY(-42px);opacity:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>EMBERFALL <span>TACTICS</span></h1>
+  <div class="sub">Hold the ford. Break the Ashen Company.</div>
+  <div id="phase">Turn <b id="turnNo">1</b> · <b id="phaseName">Your move</b></div>
+</header>
+<main>
+  <div id="boardWrap">
+    <div id="board"></div>
+    <div id="overlay">
+      <h2 id="ovTitle">VICTORY</h2>
+      <p id="ovText"></p>
+      <button onclick="resetGame()">Play again</button>
+    </div>
+  </div>
+  <aside>
+    <div class="card">
+      <h2>Selected unit</h2>
+      <div id="selName">—</div>
+      <div id="selInfo">Click one of your blue units. Yellow tiles are its move, red tiles its weapon range.
+        Forest gives cover (−2 damage taken), hills give +1 damage dealt, water blocks movement.</div>
+    </div>
+    <div class="card">
+      <h2>Turn order</h2>
+      <div id="order"></div>
+    </div>
+    <div class="card">
+      <h2>Battle log</h2>
+      <div id="log"></div>
+    </div>
+    <button id="endBtn" onclick="endTurn()">End turn ⏎</button>
+    <div class="row">
+      <button class="ghost" onclick="resetGame()">Restart</button>
+      <button class="ghost" id="diffBtn" onclick="toggleDiff()">Difficulty: Normal</button>
+    </div>
+    <div class="hint">Mouse: click unit → click yellow tile to move, red enemy to attack.
+      Keys: arrows move cursor, Enter select/confirm, Tab next unit, E end turn, R restart.
+      Each unit moves and attacks once per turn, in any order. Defeat all 5 enemies before they wipe your squad of 4.</div>
+  </aside>
+</main>
+<script>
+'use strict';
+const W=10,H=8;
+// terrain: . plain  F forest  ^ hill  ~ water
+const MAP=[
+  '....FF....',
+  '.F...^^.F.',
+  '....~~....',
+  '..F.~~.^..',
+  '.^..~~..F.',
+  '....~~....',
+  '.F..^^..F.',
+  '....FF....',
+];
+const DECO={F:'🌲','^':'⛰','~':'🌊','.':''};
+const CLASSES={
+  Knight:{icon:'♞',hp:26,move:3,range:1,atk:9, desc:'Armoured front line. Hits hard up close.'},
+  Archer:{icon:'🏹',hp:16,move:3,range:3,atk:7, desc:'Longbow. Strikes from 3 tiles away.'},
+  Mage:  {icon:'🔮',hp:14,move:2,range:2,atk:10,desc:'Ember mage. Fragile, devastating.'},
+  Scout: {icon:'🗡',hp:18,move:5,range:1,atk:6, desc:'Fast skirmisher. Huge move range.'},
+  Brute: {icon:'👹',hp:30,move:2,range:1,atk:10,desc:'Ashen brute.'},
+  Raider:{icon:'🏴',hp:18,move:4,range:1,atk:7, desc:'Ashen raider.'},
+  Hexer: {icon:'🦇',hp:15,move:3,range:2,atk:8, desc:'Ashen hexer.'},
+};
+let units=[],sel=null,turn=1,phase='player',hard=false,cursor={x:1,y:6},over=false;
+const $=id=>document.getElementById(id);
+const key=(x,y)=>x+','+y;
+const terrain=(x,y)=>MAP[y][x];
+const unitAt=(x,y)=>units.find(u=>u.hp>0&&u.x===x&&u.y===y);
+const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+
+function makeUnit(name,cls,side,x,y){
+  const c=CLASSES[cls];
+  return {name,cls,side,x,y,hp:c.hp,maxhp:c.hp,move:c.move,range:c.range,atk:c.atk,
+          icon:c.icon,moved:false,acted:false};
+}
+function resetGame(){
+  units=[
+    makeUnit('Ser Aldric','Knight','player',1,6),
+    makeUnit('Wren','Archer','player',0,7),
+    makeUnit('Maelis','Mage','player',2,7),
+    makeUnit('Pip','Scout','player',3,6),
+    makeUnit('Ghorza','Brute','enemy',8,1),
+    makeUnit('Skarn','Raider','enemy',9,3),
+    makeUnit('Vex','Hexer','enemy',7,0),
+    makeUnit('Mord','Raider','enemy',9,5),
+    makeUnit('Ulgath','Brute','enemy',8,6),
+  ];
+  if(hard) units.forEach(u=>{if(u.side==='enemy'){u.hp+=6;u.maxhp+=6;u.atk+=2;}});
+  sel=null;turn=1;phase='player';over=false;
+  $('overlay').style.display='none';
+  $('log').innerHTML='';
+  log('The Ashen Company crosses the ford. <b>Your move, commander.</b>');
+  render();
+}
+function toggleDiff(){
+  hard=!hard;
+  $('diffBtn').textContent='Difficulty: '+(hard?'Hard':'Normal');
+  resetGame();
+}
+// BFS movement: water and occupied tiles block; forest costs 2.
+function reachable(u){
+  const seen=new Map([[key(u.x,u.y),0]]),q=[{x:u.x,y:u.y,c:0}];
+  while(q.length){
+    const cur=q.shift();
+    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){
+      const x=cur.x+dx,y=cur.y+dy;
+      if(x<0||y<0||x>=W||y>=H)continue;
+      const t=terrain(x,y);
+      if(t==='~')continue;
+      if(unitAt(x,y)&&!(x===u.x&&y===u.y))continue;
+      const c=cur.c+(t==='F'?2:1);
+      if(c>u.move)continue;
+      if(seen.has(key(x,y))&&seen.get(key(x,y))<=c)continue;
+      seen.set(key(x,y),c);q.push({x,y,c});
+    }
+  }
+  seen.delete(key(u.x,u.y));
+  return seen;
+}
+function targets(u){
+  return units.filter(e=>e.side!==u.side&&e.hp>0&&dist(u,e)<=u.range);
+}
+function damage(att,def){
+  let d=att.atk;
+  if(terrain(att.x,att.y)==='^')d+=1;          // high ground
+  if(terrain(def.x,def.y)==='F')d-=2;          // forest cover
+  return Math.max(1,d);
+}
+function log(html){
+  const d=document.createElement('div');d.innerHTML=html;
+  $('log').prepend(d);
+}
+function floatText(x,y,text,color){
+  const board=$('board'),r=board.getBoundingClientRect(),w=$('boardWrap').getBoundingClientRect();
+  const el=document.createElement('div');el.className='float';el.textContent=text;
+  if(color)el.style.color=color;
+  el.style.left=(r.left-w.left+x*67+14)+'px';
+  el.style.top=(r.top-w.top+y*67+8)+'px';
+  $('boardWrap').appendChild(el);
+  setTimeout(()=>el.remove(),1000);
+}
+function attack(att,def){
+  const d=damage(att,def);
+  def.hp-=d;att.acted=true;
+  floatText(def.x,def.y,'−'+d,att.side==='player'?'#ffd75e':'#ff8a7a');
+  log(`<b>${att.name}</b> hits <b>${def.name}</b> for ${d}`+
+      (terrain(def.x,def.y)==='F'?' (forest cover)':'')+
+      (def.hp<=0?` — <b>${def.name} falls!</b>`:` (${def.hp} HP left)`));
+  // Counterattack if defender survives and attacker is in defender's range.
+  if(def.hp>0&&dist(att,def)<=def.range){
+    const cd=Math.max(1,Math.floor(damage(def,att)/2));
+    att.hp-=cd;
+    floatText(att.x,att.y,'−'+cd,'#ffb0a0');
+    log(`<b>${def.name}</b> counterattacks for ${cd}`+(att.hp<=0?` — <b>${att.name} falls!</b>`:''));
+  }
+  checkEnd();
+}
+function checkEnd(){
+  const p=units.some(u=>u.side==='player'&&u.hp>0);
+  const e=units.some(u=>u.side==='enemy'&&u.hp>0);
+  if(p&&e)return;
+  over=true;phase='over';
+  $('ovTitle').textContent=e?'DEFEAT':'VICTORY';
+  $('ovText').textContent=e
+    ?'The ford is lost and the Ashen banner rises over Emberfall. Regroup and try again, commander.'
+    :`The Ashen Company is broken on turn ${turn}. The ford holds, and Emberfall endures.`;
+  $('overlay').style.display='flex';
+  log(e?'<b>Defeat.</b> Your squad has fallen.':'<b>Victory!</b> The enemy force is defeated.');
+}
+function clickTile(x,y){
+  if(over||phase!=='player')return;
+  cursor={x,y};
+  const u=unitAt(x,y);
+  if(sel&&!sel.acted&&u&&u.side==='enemy'&&dist(sel,u)<=sel.range){
+    attack(sel,u);
+    if(sel.hp<=0)sel=null;
+    render();return;
+  }
+  if(u&&u.side==='player'){sel=u;render();return;}
+  if(sel&&!sel.moved&&reachable(sel).has(key(x,y))){
+    sel.x=x;sel.y=y;sel.moved=true;
+    log(`<b>${sel.name}</b> moves to ${terrain(x,y)==='F'?'the forest':terrain(x,y)==='^'?'high ground':'the ford'}.`);
+    render();return;
+  }
+  sel=null;render();
+}
+function endTurn(){
+  if(over||phase!=='player')return;
+  sel=null;phase='enemy';render();
+  log('— <b>Enemy phase</b> —');
+  const foes=units.filter(u=>u.side==='enemy'&&u.hp>0);
+  let i=0;
+  const step=()=>{
+    if(over)return;
+    if(i>=foes.length){
+      turn++;phase='player';
+      units.forEach(u=>{u.moved=false;u.acted=false;});
+      log(`— <b>Turn ${turn}: your move</b> —`);
+      render();return;
+    }
+    enemyAct(foes[i++]);render();
+    setTimeout(step,650);
+  };
+  setTimeout(step,450);
+}
+function enemyAct(u){
+  if(u.hp<=0)return;
+  // Attack now if someone is in range (weakest target first).
+  let ts=targets(u).sort((a,b)=>a.hp-b.hp);
+  if(ts.length){attack(u,ts[0]);return;}
+  // Otherwise move to the reachable tile closest to the nearest player,
+  // preferring forest cover and hills, then attack if possible.
+  const players=units.filter(p=>p.side==='player'&&p.hp>0);
+  if(!players.length)return;
+  const spots=[...reachable(u).keys()].map(k=>{const[x,y]=k.split(',').map(Number);return{x,y};});
+  spots.push({x:u.x,y:u.y});
+  let best=null,bestScore=1e9;
+  for(const s of spots){
+    const d=Math.min(...players.map(p=>Math.abs(p.x-s.x)+Math.abs(p.y-s.y)));
+    let score=d*10;
+    if(terrain(s.x,s.y)==='F')score-=3;
+    if(terrain(s.x,s.y)==='^')score-=2;
+    if(d<=u.range)score-=25;               // can strike after moving
+    if(score<bestScore){bestScore=score;best=s;}
+  }
+  u.x=best.x;u.y=best.y;u.moved=true;
+  ts=targets(u).sort((a,b)=>a.hp-b.hp);
+  if(ts.length)attack(u,ts[0]);
+  else log(`<b>${u.name}</b> advances.`);
+}
+function render(){
+  $('turnNo').textContent=turn;
+  $('phaseName').textContent=over?'Battle over':phase==='player'?'Your move':'Enemy phase';
+  $('endBtn').disabled=phase!=='player'||over;
+  const board=$('board');board.innerHTML='';
+  const moves=sel&&!sel.moved&&phase==='player'?reachable(sel):new Map();
+  const rng=sel&&!sel.acted&&phase==='player'
+    ?new Set(targets(sel).map(t=>key(t.x,t.y))):new Set();
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const t=terrain(x,y),tile=document.createElement('div');
+    tile.className='tile '+(t==='F'?'forest':t==='^'?'hill':t==='~'?'water':'plain');
+    if(moves.has(key(x,y)))tile.classList.add('move');
+    if(rng.has(key(x,y)))tile.classList.add('range');
+    if(cursor.x===x&&cursor.y===y)tile.classList.add('cursor');
+    tile.innerHTML=`<div class="deco">${DECO[t]}</div>`;
+    tile.onclick=()=>clickTile(x,y);
+    const u=unitAt(x,y);
+    if(u){
+      const el=document.createElement('div');
+      el.className='unit '+u.side+(sel===u?' sel':'')+
+        (u.side==='player'&&u.moved&&u.acted?' done':'');
+      const pct=Math.max(0,Math.round(100*u.hp/u.maxhp));
+      el.innerHTML=`<div>${u.icon}</div><div class="hpbar"><i class="${pct<=35?'low':''}" style="width:${pct}%"></i></div>`;
+      el.title=`${u.name} (${u.cls}) — ${u.hp}/${u.maxhp} HP`;
+      tile.appendChild(el);
+    }
+    board.appendChild(tile);
+  }
+  // Selected panel
+  if(sel){
+    $('selName').textContent=`${sel.icon} ${sel.name} · ${sel.cls}`;
+    $('selInfo').innerHTML=
+      `${CLASSES[sel.cls].desc}<br>HP <b>${sel.hp}/${sel.maxhp}</b> · Move <b>${sel.move}</b> · `+
+      `Range <b>${sel.range}</b> · Attack <b>${sel.atk}</b><br>`+
+      (sel.side==='player'
+        ?(sel.moved?'Moved ✓ ':'Can move · ')+(sel.acted?'Attacked ✓':'Can attack')
+        :'Enemy unit — keep your distance or strike first.');
+  }else{
+    $('selName').textContent='—';
+    $('selInfo').textContent='Click one of your blue units. Yellow tiles are its move, red tiles its weapon range. '+
+      'Forest gives cover (−2 damage taken), hills give +1 damage dealt, water blocks movement.';
+  }
+  // Turn order: players first (your phase), then enemies, with live HP.
+  $('order').innerHTML=units.map(u=>
+    `<div class="ord ${u.hp<=0?'dead':''} ${u.side==='player'&&u.moved&&u.acted?'done':''}">
+       <span class="dot" style="background:${u.side==='player'?'var(--blue)':'var(--red)'}"></span>
+       ${u.icon} ${u.name} <span class="hp">${Math.max(0,u.hp)}/${u.maxhp} HP</span>
+     </div>`).join('');
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft')cursor.x=Math.max(0,cursor.x-1);
+  else if(e.key==='ArrowRight')cursor.x=Math.min(W-1,cursor.x+1);
+  else if(e.key==='ArrowUp')cursor.y=Math.max(0,cursor.y-1);
+  else if(e.key==='ArrowDown')cursor.y=Math.min(H-1,cursor.y+1);
+  else if(e.key==='Enter'){clickTile(cursor.x,cursor.y);return;}
+  else if(e.key==='Tab'){
+    e.preventDefault();
+    const mine=units.filter(u=>u.side==='player'&&u.hp>0&&!(u.moved&&u.acted));
+    if(mine.length){sel=mine[(mine.indexOf(sel)+1)%mine.length];cursor={x:sel.x,y:sel.y};}
+  }
+  else if(e.key==='e'||e.key==='E'){endTurn();return;}
+  else if(e.key==='r'||e.key==='R'){resetGame();return;}
+  else return;
+  e.preventDefault();render();
+});
+resetGame();
+// Screenshot/demo states (?shot=1|2|3): real game states, set up through the
+// same units/log the player sees, so captures show mid-battle play.
+const shot=new URLSearchParams(location.search).get('shot');
+if(shot==='1'){ // Archer selected: move + range highlights visible
+  const wren=units[1];wren.x=3;wren.y=5;sel=wren;cursor={x:3,y:5};
+  log('<b>Wren</b> takes position by the ford, bow drawn.');
+  render();
+}else if(shot==='2'){ // Mid-battle: damage dealt, log full, mage selected
+  turn=3;
+  units[0].x=6;units[0].y=4;units[0].hp=17;
+  units[1].x=3;units[1].y=5;units[1].hp=16;
+  units[2].x=4;units[2].y=6;units[2].hp=11;
+  units[3].x=6;units[3].y=5;units[3].hp=13;units[3].moved=true;units[3].acted=true;
+  units[4].x=6;units[4].y=3;units[4].hp=19;
+  units[5].x=7;units[5].y=4;units[5].hp=8;
+  units[6].x=7;units[6].y=2;units[6].hp=15;
+  units[7].x=8;units[7].y=5;units[7].hp=18;
+  units[8].x=7;units[8].y=6;units[8].hp=24;
+  sel=units[2];cursor={x:4,y:6};
+  log('<b>Maelis</b> scorches <b>Skarn</b> for 10 (8 HP left)');
+  log('<b>Pip</b> hits <b>Ghorza</b> for 6 (19 HP left)');
+  log('<b>Skarn</b> hits <b>Ser Aldric</b> for 7 (17 HP left)');
+  log('— <b>Turn 3: your move</b> —');
+  render();
+}else if(shot==='3'){ // Victory screen after a hard fight
+  turn=6;
+  units.forEach(u=>{if(u.side==='enemy')u.hp=0;});
+  units[0].hp=9;units[1].hp=16;units[2].hp=5;units[3].hp=0;
+  log('<b>Maelis</b> hits <b>Ulgath</b> for 11 — <b>Ulgath falls!</b>');
+  checkEnd();render();
+}
+</script>
+</body>
+</html>
